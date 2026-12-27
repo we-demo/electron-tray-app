@@ -6,7 +6,7 @@ const totalBytes = os.totalmem()
 let compact = '' // not ready
 let detail = ''
 
-setInterval(updateMemory, 1000 * 5)
+setInterval(updateMemory, 1000*15)
 updateMemory()
 
 export function getMemoryCompact() {

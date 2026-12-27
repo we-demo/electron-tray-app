@@ -24,14 +24,14 @@ macOS 上不能直接用 Node 的 `os.freemem()`：它只统计完全空闲页�
   - 可用页 ≈ `free + inactive + speculative`，乘页大小得到可用字节数再算百分比。
   - 字节数口径更直接，但要解析多行字段和页大小，实现稍复杂。
 
-刷新策略：磁盘与内存分开轮询。磁盘 15 秒一次；内存变化快，5 秒一次，单次命令开销仅几毫秒。
+刷新策略：磁盘与内存统一每 15 秒轮询一次（各自定时器间隔一致，启动时间相邻，单次命令开销仅几毫秒）。
 
 ## 2. 代码结构与细节优化
 
 - 新增 `src/plugins/memory.ts`，与 `src/plugins/disk.ts` 对称：定时轮询、缓存格式化字符串、更新后调用 `updateTray()`，同时导出紧凑文本与详情文本供菜单使用。
 - 异步轮询统一加 `try/catch`，避免命令失败产生未处理的 Promise rejection（`disk.ts` 原实现一并补上）。
 - `tray.setTitle(title, { fontType: 'monospacedDigit' })`：使用等宽数字，避免数值变化导致菜单栏图标左右抖动。
-- 下拉菜单不在每次轮询时重建：改为监听托盘 `click` / `right-click`，在弹出瞬间调用 `tray.popUpContextMenu(buildMenu())`。这样既能保证详情数字是最新的，又不会在菜单打开时被 5 秒定时器刷掉或闪烁。`updateTray()` 只负责更新标题、tooltip 和图标。
+- 下拉菜单不在每次轮询时重建：改为监听托盘 `click` / `right-click`，在弹出瞬间调用 `tray.popUpContextMenu(buildMenu())`。这样既能保证详情数字是最新的，又不会在菜单打开时被定时器刷掉或闪烁。`updateTray()` 只负责更新标题、tooltip 和图标。
 
 ## 3. UI 方案
 
