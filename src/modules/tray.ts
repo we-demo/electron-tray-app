@@ -1,8 +1,8 @@
 import { app, autoUpdater, Tray, Menu, MenuItemConstructorOptions, nativeTheme } from 'electron'
 import * as path from 'path'
-// import { appName } from '../constants'
 import { getUpdateAvailable } from '../auto-updater'
-import { getDiskSpace } from '../plugins/disk'
+import { getDiskCompact, getDiskDetail } from '../plugins/disk'
+import { getMemoryCompact, getMemoryDetail } from '../plugins/memory'
 
 const assetPath = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', '..', 'assets')
 
@@ -19,16 +19,8 @@ function trayIconPath() {
     : path.join(assetPath, 'iconTemplate.png')
 }
 
-function updateTrayIcon() {
-  if (tray) {
-    tray.setImage(trayIconPath())
-  }
-}
-
-export function updateTray() {
+function buildMenu() {
   const updateAvailable = getUpdateAvailable()
-  const diskSpace = getDiskSpace()
-
   const updateItems: MenuItemConstructorOptions[] = [
     { label: 'An update is available', enabled: false },
     {
@@ -38,22 +30,41 @@ export function updateTray() {
     { type: 'separator' },
   ]
 
-  const menu = Menu.buildFromTemplate([
+  const detailItems: MenuItemConstructorOptions[] = [
+    { label: `Disk: ${getDiskDetail() || '...'}`, enabled: false },
+    { label: `Memory: ${getMemoryDetail() || '...'}`, enabled: false },
+    { type: 'separator' },
+  ]
+
+  return Menu.buildFromTemplate([
     ...(updateAvailable ? updateItems : []),
+    ...detailItems,
     { role: 'quit', label: 'Quit', accelerator: 'Command+Q' },
   ])
+}
 
+export function updateTray() {
   if (!tray) {
     tray = new Tray(trayIconPath())
+    tray.on('click', () => tray?.popUpContextMenu(buildMenu()))
+    tray.on('right-click', () => tray?.popUpContextMenu(buildMenu()))
+    nativeTheme.on('updated', updateTray)
   }
 
-  tray.setToolTip(updateAvailable ? 'An update is available' : '')
-  // tray.setTitle(' ' + appName)
-  tray.setTitle(diskSpace !== '' ? diskSpace : '...') // not ready
+  const updateAvailable = getUpdateAvailable()
+  const parts: string[] = []
+  const diskCompact = getDiskCompact()
+  const memoryCompact = getMemoryCompact()
+  if (diskCompact) parts.push(`D ${diskCompact}`)
+  if (memoryCompact) parts.push(`M ${memoryCompact}`)
 
-  tray.setContextMenu(menu)
+  tray.setToolTip(
+    updateAvailable
+      ? 'An update is available'
+      : [getDiskDetail() && `Disk: ${getDiskDetail()}`, getMemoryDetail() && `Memory: ${getMemoryDetail()}`]
+          .filter(Boolean)
+          .join('\n')
+  )
+  tray.setTitle(parts.length ? parts.join(' ') : '...', { fontType: 'monospacedDigit' })
   tray.setImage(trayIconPath())
-
-  nativeTheme.off('updated', updateTrayIcon)
-  nativeTheme.on('updated', updateTrayIcon)
 }
